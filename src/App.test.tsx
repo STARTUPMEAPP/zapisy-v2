@@ -1,170 +1,171 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { vi } from 'vitest'
 import App from './App'
-import { wydarzenie } from './wydarzenie'
-import { wczytajZapisy } from './zapisy'
+import {
+  pobierzMojZapis,
+  pobierzNajblizszeWydarzenie,
+  pobierzWolneMiejsca,
+  wypiszSie,
+  zapiszSie,
+  type Wydarzenie,
+} from './dane'
+import { useUzytkownik } from './useUzytkownik'
 
-beforeEach(() => {
-  localStorage.clear()
-})
+vi.mock('./supabase', () => ({ supabase: {} }))
+vi.mock('./useUzytkownik', () => ({ useUzytkownik: vi.fn() }))
+vi.mock('./dane', () => ({
+  pobierzNajblizszeWydarzenie: vi.fn(),
+  pobierzWolneMiejsca: vi.fn(),
+  pobierzMojZapis: vi.fn(),
+  zapiszSie: vi.fn(),
+  wypiszSie: vi.fn(),
+}))
 
-function wypelnij(imie: string, email: string) {
-  fireEvent.change(screen.getByLabelText('Imię'), { target: { value: imie } })
-  fireEvent.change(screen.getByLabelText('Adres e-mail'), {
-    target: { value: email },
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Zapisz się' }))
+const wydarzenie: Wydarzenie = {
+  id: 'w1',
+  tytul: 'Warsztaty z vibecodingu',
+  opis: 'Praktyczne warsztaty z AI.',
+  miejsce: 'Biblioteka Miejska',
+  // Bez strefy czasowej = czas lokalny, więc wynik nie zależy od komputera.
+  data: '2027-03-14T18:00:00',
+  limitMiejsc: 20,
 }
 
-test('wyświetla dane wydarzenia z pliku z danymi', () => {
-  render(<App />)
-  expect(
-    screen.getByRole('heading', { name: 'Warsztaty z vibecodingu' }),
-  ).toBeInTheDocument()
-  expect(screen.getByText('14 marca 2027, godz. 18:00')).toBeInTheDocument()
-  expect(screen.getByText('Biblioteka Miejska')).toBeInTheDocument()
-  expect(screen.getByText('20 z 20')).toBeInTheDocument()
-  expect(screen.getByText(wydarzenie.opis)).toBeInTheDocument()
+const ania = { id: 'u1', email: 'ania@example.com' }
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(pobierzNajblizszeWydarzenie).mockResolvedValue(wydarzenie)
+  vi.mocked(pobierzWolneMiejsca).mockResolvedValue(20)
+  vi.mocked(pobierzMojZapis).mockResolvedValue(null)
 })
 
-test('po zmianie danych strona pokazuje nowe wydarzenie', () => {
-  render(
-    <App
-      wydarzenie={{
-        nazwa: 'Spotkanie autorskie',
-        data: '2027-01-05',
-        godzina: '17:30',
-        miejsce: 'Dom Kultury',
-        opis: 'Rozmowa z autorką.',
-        liczbaMiejsc: 35,
-      }}
-    />,
-  )
-  expect(
-    screen.getByRole('heading', { name: 'Spotkanie autorskie' }),
-  ).toBeInTheDocument()
-  expect(screen.getByText('5 stycznia 2027, godz. 17:30')).toBeInTheDocument()
-  expect(screen.getByText('Dom Kultury')).toBeInTheDocument()
-  expect(screen.getByText('35 z 35')).toBeInTheDocument()
-})
+describe('osoba niezalogowana', () => {
+  beforeEach(() => {
+    vi.mocked(useUzytkownik).mockReturnValue(null)
+  })
 
-test('pokazuje błędy, gdy pola są puste', () => {
-  render(<App />)
-  wypelnij('', '')
-  expect(screen.getByText('Podaj imię.')).toBeInTheDocument()
-  expect(screen.getByText('Podaj adres e-mail.')).toBeInTheDocument()
-  expect(wczytajZapisy()).toEqual([])
-})
-
-test('pokazuje błąd przy niepoprawnym adresie e-mail', () => {
-  render(<App />)
-  wypelnij('Ania', 'ania-bez-malpy')
-  expect(
-    screen.getByText('Podaj poprawny adres e-mail, np. jan@example.com.'),
-  ).toBeInTheDocument()
-  expect(wczytajZapisy()).toEqual([])
-})
-
-test('zapisuje osobę, pokazuje komunikat i zmniejsza liczbę wolnych miejsc', () => {
-  render(<App />)
-  wypelnij('Ania', 'ania@example.com')
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'Dziękujemy, Ania! Twoje miejsce jest zarezerwowane.',
-  )
-  expect(screen.getByText('19 z 20')).toBeInTheDocument()
-  expect(wczytajZapisy()).toEqual([
-    { imie: 'Ania', email: 'ania@example.com' },
-  ])
-  expect(screen.getByLabelText('Imię')).toHaveValue('')
-})
-
-test('nie pozwala zapisać dwa razy tego samego adresu e-mail', () => {
-  render(<App />)
-  wypelnij('Ania', 'ania@example.com')
-  wypelnij('Ania', 'ANIA@example.com')
-  expect(
-    screen.getByText('Ten adres e-mail jest już zapisany.'),
-  ).toBeInTheDocument()
-  expect(wczytajZapisy()).toHaveLength(1)
-})
-
-test('zapisy zostają po ponownym otwarciu strony', () => {
-  const { unmount } = render(<App />)
-  wypelnij('Ania', 'ania@example.com')
-  unmount()
-  render(<App />)
-  expect(screen.getByText('19 z 20')).toBeInTheDocument()
-})
-
-test('gdy miejsca się skończą, zamiast przycisku pokazuje „Brak miejsc”', () => {
-  render(<App wydarzenie={{ ...wydarzenie, liczbaMiejsc: 1 }} />)
-  wypelnij('Ania', 'ania@example.com')
-  expect(screen.getByText('Brak miejsc')).toBeInTheDocument()
-  expect(
-    screen.queryByRole('button', { name: 'Zapisz się' }),
-  ).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Imię')).toBeDisabled()
-})
-
-describe('limit miejsc', () => {
-  function zapiszWczesniej(liczba: number) {
-    const zapisy = Array.from({ length: liczba }, (_, i) => ({
-      imie: `Osoba ${i + 1}`,
-      email: `osoba${i + 1}@example.com`,
-    }))
-    localStorage.setItem('zapisy', JSON.stringify(zapisy))
-  }
-
-  test('gdy wszystkie miejsca są już zajęte, od razu pokazuje „Brak miejsc”', () => {
-    zapiszWczesniej(20)
+  test('widzi opis wydarzenia i liczbę wolnych miejsc', async () => {
     render(<App />)
+    expect(
+      await screen.findByRole('heading', { name: 'Warsztaty z vibecodingu' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('14 marca 2027, godz. 18:00')).toBeInTheDocument()
+    expect(screen.getByText('Biblioteka Miejska')).toBeInTheDocument()
+    expect(screen.getByText('Praktyczne warsztaty z AI.')).toBeInTheDocument()
+    expect(await screen.findByText('20 z 20')).toBeInTheDocument()
+  })
+
+  test('zamiast formularza zapisu widzi logowanie', async () => {
+    render(<App />)
+    expect(
+      await screen.findByText('Zaloguj się albo załóż konto, aby się zapisać.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('Imię')).not.toBeInTheDocument()
+    expect(pobierzMojZapis).not.toHaveBeenCalled()
+  })
+})
+
+describe('zalogowany uczestnik', () => {
+  beforeEach(() => {
+    vi.mocked(useUzytkownik).mockReturnValue(ania)
+  })
+
+  test('widzi swój e-mail i przycisk wylogowania', async () => {
+    render(<App />)
+    expect(await screen.findByText('ania@example.com')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Wyloguj się' })).toBeInTheDocument()
+  })
+
+  test('nie wysyła zapisu bez imienia', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Zapisz się' }))
+    expect(screen.getByText('Podaj imię.')).toBeInTheDocument()
+    expect(zapiszSie).not.toHaveBeenCalled()
+  })
+
+  test('zapisuje się i widzi potwierdzenie', async () => {
+    vi.mocked(zapiszSie).mockResolvedValue({
+      id: 'z1',
+      imie: 'Ania',
+      utworzono: '2026-12-13T10:00:00',
+    })
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('Imię'), {
+      target: { value: ' Ania ' },
+    })
+    vi.mocked(pobierzWolneMiejsca).mockResolvedValue(19)
+    fireEvent.click(screen.getByRole('button', { name: 'Zapisz się' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Dziękujemy, Ania! Twoje miejsce jest zarezerwowane.',
+    )
+    expect(zapiszSie).toHaveBeenCalledWith('w1', ' Ania ')
+    expect(screen.getByText(/zapis z 13 grudnia 2026/)).toBeInTheDocument()
+    expect(await screen.findByText('19 z 20')).toBeInTheDocument()
+  })
+
+  test('już zapisany widzi swój zapis i może się wypisać', async () => {
+    vi.mocked(pobierzMojZapis).mockResolvedValue({
+      id: 'z1',
+      imie: 'Ania',
+      utworzono: '2026-12-13T10:00:00',
+    })
+    vi.mocked(wypiszSie).mockResolvedValue()
+    render(<App />)
+    expect(await screen.findByText('Ania')).toBeInTheDocument()
+    expect(pobierzMojZapis).toHaveBeenCalledWith('w1', 'u1')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wypisz się' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Wypisano Cię z wydarzenia.',
+    )
+    expect(wypiszSie).toHaveBeenCalledWith('z1')
+    expect(screen.getByLabelText('Imię')).toBeInTheDocument()
+  })
+
+  test('gdy brak miejsc, pokazuje „Brak miejsc” zamiast przycisku', async () => {
+    vi.mocked(pobierzWolneMiejsca).mockResolvedValue(0)
+    render(<App />)
+    expect(await screen.findByText('Brak miejsc')).toBeInTheDocument()
     expect(screen.getByText('0 z 20')).toBeInTheDocument()
-    expect(screen.getByText('Brak miejsc')).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Zapisz się' }),
     ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Imię')).toBeDisabled()
   })
 
-  test('ostatnie wolne miejsce można zająć, potem pojawia się „Brak miejsc”', () => {
-    zapiszWczesniej(19)
+  test('pokazuje błąd z bazy, np. gdy ktoś zajął ostatnie miejsce', async () => {
+    vi.mocked(zapiszSie).mockRejectedValue(new Error('Brak wolnych miejsc.'))
     render(<App />)
-    expect(screen.getByText('1 z 20')).toBeInTheDocument()
-    expect(screen.queryByText('Brak miejsc')).not.toBeInTheDocument()
-
-    wypelnij('Ania', 'ania@example.com')
-
-    expect(screen.getByText('0 z 20')).toBeInTheDocument()
-    expect(screen.getByText('Brak miejsc')).toBeInTheDocument()
-    expect(wczytajZapisy()).toHaveLength(20)
+    fireEvent.change(await screen.findByLabelText('Imię'), {
+      target: { value: 'Ania' },
+    })
+    vi.mocked(pobierzWolneMiejsca).mockResolvedValue(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Zapisz się' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Brak wolnych miejsc.',
+    )
+    expect(await screen.findByText('Brak miejsc')).toBeInTheDocument()
   })
+})
 
-  test('nie pokazuje ujemnej liczby, gdy zapisów jest więcej niż miejsc', () => {
-    zapiszWczesniej(25)
-    render(<App />)
-    expect(screen.getByText('0 z 20')).toBeInTheDocument()
-    expect(screen.getByText('Brak miejsc')).toBeInTheDocument()
-  })
+test('gdy nie ma zaplanowanych wydarzeń, mówi o tym', async () => {
+  vi.mocked(useUzytkownik).mockReturnValue(null)
+  vi.mocked(pobierzNajblizszeWydarzenie).mockResolvedValue(null)
+  render(<App />)
+  expect(
+    await screen.findByText('Nie ma teraz zaplanowanych wydarzeń.'),
+  ).toBeInTheDocument()
+})
 
-  test('wydarzenie z zerową liczbą miejsc od razu pokazuje „Brak miejsc”', () => {
-    render(<App wydarzenie={{ ...wydarzenie, liczbaMiejsc: 0 }} />)
-    expect(screen.getByText('Brak miejsc')).toBeInTheDocument()
-  })
-
-  test('nieudana próba zapisu nie zajmuje miejsca', () => {
-    zapiszWczesniej(19)
-    render(<App />)
-    wypelnij('Ania', 'zly-adres')
-    expect(screen.getByText('1 z 20')).toBeInTheDocument()
-    expect(wczytajZapisy()).toHaveLength(19)
-    expect(
-      screen.getByRole('button', { name: 'Zapisz się' }),
-    ).toBeInTheDocument()
-  })
-
-  test('ponowny zapis tego samego adresu nie zajmuje miejsca', () => {
-    zapiszWczesniej(19)
-    render(<App />)
-    wypelnij('Osoba 1', 'osoba1@example.com')
-    expect(screen.getByText('1 z 20')).toBeInTheDocument()
-    expect(wczytajZapisy()).toHaveLength(19)
-  })
+test('gdy baza nie odpowiada, pokazuje komunikat', async () => {
+  vi.mocked(useUzytkownik).mockReturnValue(null)
+  vi.mocked(pobierzNajblizszeWydarzenie).mockRejectedValue(
+    new Error('Coś poszło nie tak. Spróbuj ponownie.'),
+  )
+  render(<App />)
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Nie udało się wczytać wydarzenia.',
+  )
 })
