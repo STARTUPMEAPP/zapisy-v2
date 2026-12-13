@@ -1,63 +1,116 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import { vi } from 'vitest'
 import Organizator from './Organizator'
-import { wydarzenie } from './wydarzenie'
-import { zapiszZapisy } from './zapisy'
+import { pobierzMojeWydarzeniaZZapisami, type WydarzenieZZapisami } from './dane'
+import { useUzytkownik } from './useUzytkownik'
 import { czyWidokOrganizatora } from './widok'
 
+vi.mock('./supabase', () => ({ supabase: {} }))
+vi.mock('./useUzytkownik', () => ({ useUzytkownik: vi.fn() }))
+vi.mock('./dane', () => ({ pobierzMojeWydarzeniaZZapisami: vi.fn() }))
+
+const organizator = { id: 'org1', email: 'org@example.com' }
+
+function wydarzenie(
+  zmiany: Partial<WydarzenieZZapisami> = {},
+): WydarzenieZZapisami {
+  return {
+    id: 'w1',
+    tytul: 'Warsztaty z vibecodingu',
+    opis: '',
+    miejsce: 'Biblioteka Miejska',
+    data: '2027-03-14T18:00:00',
+    limitMiejsc: 20,
+    zapisy: [],
+    ...zmiany,
+  }
+}
+
 beforeEach(() => {
-  localStorage.clear()
+  vi.resetAllMocks()
 })
 
-test('bez zapisów pokazuje licznik 0 i informację o pustej liście', () => {
+test('osoba niezalogowana widzi tylko prośbę o zalogowanie', () => {
+  vi.mocked(useUzytkownik).mockReturnValue(null)
   render(<Organizator />)
   expect(
-    screen.getByRole('heading', { name: 'Panel organizatora' }),
+    screen.getByText('Zaloguj się albo załóż konto, aby się zapisać.'),
   ).toBeInTheDocument()
-  expect(screen.getByText(wydarzenie.nazwa)).toBeInTheDocument()
-  expect(screen.getByText('0 z 20')).toBeInTheDocument()
-  expect(screen.getByText('Nikt się jeszcze nie zapisał.')).toBeInTheDocument()
+  expect(pobierzMojeWydarzeniaZZapisami).not.toHaveBeenCalled()
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
 })
 
-test('pokazuje listę zapisanych osób w kolejności zapisu i licznik', () => {
-  zapiszZapisy([
-    { imie: 'Ania', email: 'ania@example.com' },
-    { imie: 'Jan', email: 'jan@example.com' },
+test('uczestnik bez własnych wydarzeń widzi informację o tym', async () => {
+  vi.mocked(useUzytkownik).mockReturnValue({ id: 'u1', email: 'ania@example.com' })
+  vi.mocked(pobierzMojeWydarzeniaZZapisami).mockResolvedValue([])
+  render(<Organizator />)
+  expect(
+    await screen.findByText('Nie organizujesz żadnych wydarzeń.'),
+  ).toBeInTheDocument()
+  expect(pobierzMojeWydarzeniaZZapisami).toHaveBeenCalledWith('u1')
+})
+
+test('organizator widzi listę zapisanych w kolejności zapisu i liczniki', async () => {
+  vi.mocked(useUzytkownik).mockReturnValue(organizator)
+  vi.mocked(pobierzMojeWydarzeniaZZapisami).mockResolvedValue([
+    wydarzenie({
+      zapisy: [
+        { id: 'z1', imie: 'Ania', utworzono: '2026-12-10T09:00:00' },
+        { id: 'z2', imie: 'Jan', utworzono: '2026-12-12T09:00:00' },
+      ],
+    }),
   ])
   render(<Organizator />)
 
+  expect(
+    await screen.findByRole('heading', { name: 'Warsztaty z vibecodingu' }),
+  ).toBeInTheDocument()
   expect(screen.getByText('2 z 20')).toBeInTheDocument()
   expect(screen.getByText('18')).toBeInTheDocument()
 
   const wiersze = screen.getAllByRole('row').slice(1) // bez nagłówka
   expect(wiersze).toHaveLength(2)
   expect(within(wiersze[0]).getByText('Ania')).toBeInTheDocument()
-  expect(within(wiersze[0]).getByText('ania@example.com')).toBeInTheDocument()
+  expect(within(wiersze[0]).getByText('10 grudnia 2026')).toBeInTheDocument()
   expect(within(wiersze[1]).getByText('Jan')).toBeInTheDocument()
-  expect(within(wiersze[1]).getByText('jan@example.com')).toBeInTheDocument()
 })
 
-test('przy komplecie pokazuje 0 wolnych miejsc', () => {
-  zapiszZapisy([{ imie: 'Ania', email: 'ania@example.com' }])
-  render(<Organizator wydarzenie={{ ...wydarzenie, liczbaMiejsc: 1 }} />)
-  expect(screen.getByText('1 z 1')).toBeInTheDocument()
+test('wydarzenie bez zapisów pokazuje pustą listę', async () => {
+  vi.mocked(useUzytkownik).mockReturnValue(organizator)
+  vi.mocked(pobierzMojeWydarzeniaZZapisami).mockResolvedValue([wydarzenie()])
+  render(<Organizator />)
+  expect(
+    await screen.findByText('Nikt się jeszcze nie zapisał.'),
+  ).toBeInTheDocument()
+  expect(screen.getByText('0 z 20')).toBeInTheDocument()
+})
+
+test('przy komplecie pokazuje 0 wolnych miejsc', async () => {
+  vi.mocked(useUzytkownik).mockReturnValue(organizator)
+  vi.mocked(pobierzMojeWydarzeniaZZapisami).mockResolvedValue([
+    wydarzenie({
+      limitMiejsc: 1,
+      zapisy: [{ id: 'z1', imie: 'Ania', utworzono: '2026-12-10T09:00:00' }],
+    }),
+  ])
+  render(<Organizator />)
+  expect(await screen.findByText('1 z 1')).toBeInTheDocument()
   expect(screen.getByText('0')).toBeInTheDocument()
 })
 
-test('odświeża listę, gdy ktoś zapisze się w innej karcie', () => {
+test('gdy baza nie odpowiada, pokazuje komunikat', async () => {
+  vi.mocked(useUzytkownik).mockReturnValue(organizator)
+  vi.mocked(pobierzMojeWydarzeniaZZapisami).mockRejectedValue(
+    new Error('Coś poszło nie tak. Spróbuj ponownie.'),
+  )
   render(<Organizator />)
-  expect(screen.getByText('0 z 20')).toBeInTheDocument()
-
-  act(() => {
-    zapiszZapisy([{ imie: 'Ania', email: 'ania@example.com' }])
-    window.dispatchEvent(new StorageEvent('storage', { key: 'zapisy' }))
-  })
-
-  expect(screen.getByText('1 z 20')).toBeInTheDocument()
-  expect(screen.getByText('Ania')).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Nie udało się wczytać zapisów.',
+  )
 })
 
 test('ma link powrotny do strony wydarzenia', () => {
+  vi.mocked(useUzytkownik).mockReturnValue(null)
   render(<Organizator />)
   expect(
     screen.getByRole('link', { name: 'Wróć do strony wydarzenia' }),

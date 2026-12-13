@@ -1,34 +1,79 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { wydarzenie as domyslneWydarzenie, type Wydarzenie } from './wydarzenie'
-import { wczytajZapisy, type Zapis } from './zapisy'
+import { pobierzMojeWydarzeniaZZapisami, type WydarzenieZZapisami } from './dane'
+import { formatujDateIGodzine, formatujDzien } from './format'
+import { Logowanie, PasekKonta } from './Logowanie'
+import { useUzytkownik } from './useUzytkownik'
 
-export default function Organizator({
-  wydarzenie = domyslneWydarzenie,
-}: {
-  wydarzenie?: Wydarzenie
-}) {
-  const [zapisy, setZapisy] = useState<Zapis[]>(wczytajZapisy)
-
-  // Odśwież listę, gdy ktoś zapisze się w innej karcie tej samej przeglądarki.
-  useEffect(() => {
-    const odswiez = () => setZapisy(wczytajZapisy())
-    window.addEventListener('storage', odswiez)
-    return () => window.removeEventListener('storage', odswiez)
-  }, [])
-
-  const wolneMiejsca = Math.max(wydarzenie.liczbaMiejsc - zapisy.length, 0)
+export default function Organizator() {
+  const uzytkownik = useUzytkownik()
 
   return (
     <main>
+      {uzytkownik && <PasekKonta uzytkownik={uzytkownik} />}
       <h1>Panel organizatora</h1>
-      <p>{wydarzenie.nazwa}</p>
+      {uzytkownik === undefined && <p>Wczytywanie…</p>}
+      {uzytkownik === null && <Logowanie />}
+      {uzytkownik && <ListaWydarzen key={uzytkownik.id} organizatorId={uzytkownik.id} />}
+      <p>
+        <a href="/">Wróć do strony wydarzenia</a>
+      </p>
+    </main>
+  )
+}
 
+function ListaWydarzen({ organizatorId }: { organizatorId: string }) {
+  const [wydarzenia, setWydarzenia] = useState<WydarzenieZZapisami[] | undefined>()
+  const [blad, setBlad] = useState('')
+
+  useEffect(() => {
+    let aktywny = true
+    pobierzMojeWydarzeniaZZapisami(organizatorId).then(
+      (w) => aktywny && setWydarzenia(w),
+      (e) =>
+        aktywny &&
+        setBlad(e instanceof Error ? e.message : 'Coś poszło nie tak.'),
+    )
+    return () => {
+      aktywny = false
+    }
+  }, [organizatorId])
+
+  if (blad) {
+    return (
+      <p className="blad" role="alert">
+        Nie udało się wczytać zapisów. {blad}
+      </p>
+    )
+  }
+  if (wydarzenia === undefined) return <p>Wczytywanie…</p>
+  if (wydarzenia.length === 0) {
+    return <p>Nie organizujesz żadnych wydarzeń.</p>
+  }
+
+  return (
+    <>
+      {wydarzenia.map((w) => (
+        <Wydarzenie key={w.id} wydarzenie={w} />
+      ))}
+    </>
+  )
+}
+
+function Wydarzenie({ wydarzenie }: { wydarzenie: WydarzenieZZapisami }) {
+  const { zapisy, limitMiejsc } = wydarzenie
+  const wolneMiejsca = Math.max(limitMiejsc - zapisy.length, 0)
+  const naglowekId = `wydarzenie-${wydarzenie.id}`
+
+  return (
+    <section aria-labelledby={naglowekId}>
+      <h2 id={naglowekId}>{wydarzenie.tytul}</h2>
+      <p>{formatujDateIGodzine(wydarzenie.data)}</p>
       <dl className="szczegoly">
         <div>
           <dt>Zapisanych osób</dt>
           <dd>
-            {zapisy.length} z {wydarzenie.liczbaMiejsc}
+            {zapisy.length} z {limitMiejsc}
           </dd>
         </div>
         <div>
@@ -37,7 +82,7 @@ export default function Organizator({
         </div>
       </dl>
 
-      <h2>Lista zapisanych</h2>
+      <h3>Lista zapisanych</h3>
       {zapisy.length === 0 ? (
         <p>Nikt się jeszcze nie zapisał.</p>
       ) : (
@@ -46,24 +91,20 @@ export default function Organizator({
             <tr>
               <th scope="col">Nr</th>
               <th scope="col">Imię</th>
-              <th scope="col">Adres e-mail</th>
+              <th scope="col">Data zapisu</th>
             </tr>
           </thead>
           <tbody>
             {zapisy.map((zapis, i) => (
-              <tr key={zapis.email}>
+              <tr key={zapis.id}>
                 <td>{i + 1}</td>
                 <td>{zapis.imie}</td>
-                <td>{zapis.email}</td>
+                <td>{formatujDzien(zapis.utworzono)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-
-      <p>
-        <a href="/">Wróć do strony wydarzenia</a>
-      </p>
-    </main>
+    </section>
   )
 }
