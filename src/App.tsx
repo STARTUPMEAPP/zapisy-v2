@@ -109,7 +109,7 @@ export default function App() {
           key={uzytkownik.id}
           wydarzenie={wydarzenie}
           uzytkownikId={uzytkownik.id}
-          brakMiejsc={wolneMiejsca === 0}
+          wolneMiejsca={wolneMiejsca}
           poZmianie={() => odswiezWolneMiejsca(wydarzenie.id)}
         />
       )}
@@ -120,14 +120,15 @@ export default function App() {
 function Zapisywanie({
   wydarzenie,
   uzytkownikId,
-  brakMiejsc,
+  wolneMiejsca,
   poZmianie,
 }: {
   wydarzenie: Wydarzenie
   uzytkownikId: string
-  brakMiejsc: boolean
+  wolneMiejsca: number | null
   poZmianie: () => void
 }) {
+  const brakMiejsc = wolneMiejsca === 0
   // undefined = sprawdzamy, null = nie zapisany
   const [mojZapis, setMojZapis] = useState<Zapis | null | undefined>()
   const [imie, setImie] = useState('')
@@ -241,6 +242,9 @@ function Zapisywanie({
             </button>
           )}
         </form>
+      )}
+      {mojZapis === null && wolneMiejsca !== null && (
+        <p>Zostało {wolneMiejsca} z {wydarzenie.limitMiejsc} miejsc</p>
       )}
     </section>
   )

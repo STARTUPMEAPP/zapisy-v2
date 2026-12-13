@@ -84,6 +84,30 @@ describe('zalogowany uczestnik', () => {
     expect(zapiszSie).not.toHaveBeenCalled()
   })
 
+  test('widzi licznik miejsc przed zapisem i po wypisaniu się', async () => {
+    vi.mocked(pobierzWolneMiejsca)
+      .mockResolvedValueOnce(5)
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(5)
+    vi.mocked(zapiszSie).mockResolvedValue({
+      id: 'z1',
+      imie: 'Ania',
+      utworzono: '2026-12-13T10:00:00',
+    })
+    vi.mocked(wypiszSie).mockResolvedValue()
+    render(<App />)
+
+    expect(await screen.findByText('Zostało 5 z 20 miejsc')).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Imię'), { target: { value: 'Ania' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Zapisz się' }))
+
+    expect(await screen.findByText('4 z 20')).toBeVisible()
+    expect(screen.queryByText(/Zostało/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Wypisz się' }))
+
+    expect(await screen.findByText('Zostało 5 z 20 miejsc')).toBeVisible()
+  })
+
   test('zapisuje się i widzi potwierdzenie', async () => {
     vi.mocked(zapiszSie).mockResolvedValue({
       id: 'z1',
