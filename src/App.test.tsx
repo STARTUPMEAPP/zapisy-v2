@@ -104,3 +104,67 @@ test('gdy miejsca się skończą, zamiast przycisku pokazuje „Brak miejsc”',
   ).not.toBeInTheDocument()
   expect(screen.getByLabelText('Imię')).toBeDisabled()
 })
+
+describe('limit miejsc', () => {
+  function zapiszWczesniej(liczba: number) {
+    const zapisy = Array.from({ length: liczba }, (_, i) => ({
+      imie: `Osoba ${i + 1}`,
+      email: `osoba${i + 1}@example.com`,
+    }))
+    localStorage.setItem('zapisy', JSON.stringify(zapisy))
+  }
+
+  test('gdy wszystkie miejsca są już zajęte, od razu pokazuje „Brak miejsc”', () => {
+    zapiszWczesniej(20)
+    render(<App />)
+    expect(screen.getByText('0 z 20')).toBeInTheDocument()
+    expect(screen.getByText('Brak miejsc')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Zapisz się' }),
+    ).not.toBeInTheDocument()
+  })
+
+  test('ostatnie wolne miejsce można zająć, potem pojawia się „Brak miejsc”', () => {
+    zapiszWczesniej(19)
+    render(<App />)
+    expect(screen.getByText('1 z 20')).toBeInTheDocument()
+    expect(screen.queryByText('Brak miejsc')).not.toBeInTheDocument()
+
+    wypelnij('Ania', 'ania@example.com')
+
+    expect(screen.getByText('0 z 20')).toBeInTheDocument()
+    expect(screen.getByText('Brak miejsc')).toBeInTheDocument()
+    expect(wczytajZapisy()).toHaveLength(20)
+  })
+
+  test('nie pokazuje ujemnej liczby, gdy zapisów jest więcej niż miejsc', () => {
+    zapiszWczesniej(25)
+    render(<App />)
+    expect(screen.getByText('0 z 20')).toBeInTheDocument()
+    expect(screen.getByText('Brak miejsc')).toBeInTheDocument()
+  })
+
+  test('wydarzenie z zerową liczbą miejsc od razu pokazuje „Brak miejsc”', () => {
+    render(<App wydarzenie={{ ...wydarzenie, liczbaMiejsc: 0 }} />)
+    expect(screen.getByText('Brak miejsc')).toBeInTheDocument()
+  })
+
+  test('nieudana próba zapisu nie zajmuje miejsca', () => {
+    zapiszWczesniej(19)
+    render(<App />)
+    wypelnij('Ania', 'zly-adres')
+    expect(screen.getByText('1 z 20')).toBeInTheDocument()
+    expect(wczytajZapisy()).toHaveLength(19)
+    expect(
+      screen.getByRole('button', { name: 'Zapisz się' }),
+    ).toBeInTheDocument()
+  })
+
+  test('ponowny zapis tego samego adresu nie zajmuje miejsca', () => {
+    zapiszWczesniej(19)
+    render(<App />)
+    wypelnij('Osoba 1', 'osoba1@example.com')
+    expect(screen.getByText('1 z 20')).toBeInTheDocument()
+    expect(wczytajZapisy()).toHaveLength(19)
+  })
+})
