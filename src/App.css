@@ -1,0 +1,21 @@
+.szczegoly {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin: 0;
+}
+
+.szczegoly dt {
+  font-weight: bold;
+}
+
+.szczegoly dd {
+  margin: 0;
+}
+
+/* Wąski ekran (np. telefon): informacje jedna pod drugą */
+@media (max-width: 600px) {
+  .szczegoly {
+    grid-template-columns: 1fr;
+  }
+}
