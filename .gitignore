@@ -2,3 +2,7 @@ node_modules
 dist
 .env
 *.tsbuildinfo
+
+# Pliki z kluczami – nigdy do repozytorium
+.env.local
+.env.*.local
