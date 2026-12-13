@@ -19,3 +19,31 @@
     grid-template-columns: 1fr;
   }
 }
+
+.formularz fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.pole {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  max-width: 24rem;
+}
+
+.blad {
+  color: #b00020;
+  margin: 0;
+}
+
+.komunikat {
+  color: #1b5e20;
+  font-weight: bold;
+}
+
+.brak-miejsc {
+  font-weight: bold;
+}
