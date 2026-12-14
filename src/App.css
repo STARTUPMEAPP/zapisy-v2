@@ -61,6 +61,14 @@
   border-bottom: 1px solid #ccc;
 }
 
+.stopka {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid #ccc;
+  font-size: 0.9rem;
+  color: #555;
+}
+
 /* Długie adresy e-mail nie rozpychają tabeli na telefonie */
 .lista td {
   overflow-wrap: anywhere;

@@ -7,5 +7,6 @@ import { czyWidokOrganizatora } from './widok'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {czyWidokOrganizatora(window.location.pathname) ? <Organizator /> : <App />}
+    <footer className="stopka">Zrobione na kursie vibecodingu</footer>
   </StrictMode>,
 )
