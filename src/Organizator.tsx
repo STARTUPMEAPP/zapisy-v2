@@ -3,6 +3,7 @@ import './App.css'
 import { pobierzMojeWydarzeniaZZapisami, type WydarzenieZZapisami } from './dane'
 import { formatujDateIGodzine, formatujDzien } from './format'
 import { Logowanie, PasekKonta } from './Logowanie'
+import { policzWolneMiejsca } from './miejsca'
 import { useUzytkownik } from './useUzytkownik'
 
 export default function Organizator() {
@@ -62,7 +63,7 @@ function ListaWydarzen({ organizatorId }: { organizatorId: string }) {
 
 function Wydarzenie({ wydarzenie }: { wydarzenie: WydarzenieZZapisami }) {
   const { zapisy, limitMiejsc } = wydarzenie
-  const wolneMiejsca = Math.max(limitMiejsc - zapisy.length, 0)
+  const wolneMiejsca = policzWolneMiejsca(limitMiejsc, zapisy.length)
   const naglowekId = `wydarzenie-${wydarzenie.id}`
 
   return (
