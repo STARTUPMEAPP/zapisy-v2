@@ -11,6 +11,7 @@ Prosta aplikacja do zapisów na jedno wydarzenie (np. warsztaty w bibliotece). B
 - `npm install` – instalacja zależności
 - `npm run dev` – uruchomienie aplikacji. Uruchamia ją użytkownik w osobnym oknie terminala, nie Claude.
 - `npm test` – testy automatyczne
+- `npm run test:e2e` – test end-to-end (Playwright, pliki `tests/*.e2e.ts`). Wymaga uruchomionej aplikacji, lokalnego Supabase oraz `E2E_EMAIL` i `E2E_HASLO` w `.env.local`.
 - `npm run build` – sprawdzenie typów i zbudowanie wersji do publikacji
 
 ## Zasady pracy
