@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { pobierzMojeWydarzeniaZZapisami, type WydarzenieZZapisami } from './dane'
+import {
+  pobierzMojeWydarzeniaZZapisami,
+  type WydarzenieZZapisami,
+  type Zapis,
+} from './dane'
 import { formatujDateIGodzine, formatujDzien } from './format'
 import { Logowanie, PasekKonta } from './Logowanie'
-import { policzWolneMiejsca } from './miejsca'
+import { podzielNaListy, policzWolneMiejsca } from './miejsca'
 import { useUzytkownik } from './useUzytkownik'
 
 export default function Organizator() {
@@ -63,6 +67,7 @@ function ListaWydarzen({ organizatorId }: { organizatorId: string }) {
 
 function Wydarzenie({ wydarzenie }: { wydarzenie: WydarzenieZZapisami }) {
   const { zapisy, limitMiejsc } = wydarzenie
+  const { glowna, rezerwowa } = podzielNaListy(zapisy, limitMiejsc)
   const wolneMiejsca = policzWolneMiejsca(limitMiejsc, zapisy.length)
   const naglowekId = `wydarzenie-${wydarzenie.id}`
 
@@ -74,38 +79,59 @@ function Wydarzenie({ wydarzenie }: { wydarzenie: WydarzenieZZapisami }) {
         <div>
           <dt>Zapisanych osób</dt>
           <dd>
-            {zapisy.length} z {limitMiejsc}
+            {glowna.length} z {limitMiejsc}
           </dd>
         </div>
         <div>
           <dt>Wolne miejsca</dt>
           <dd>{wolneMiejsca}</dd>
         </div>
+        <div>
+          <dt>Na liście rezerwowej</dt>
+          <dd>{rezerwowa.length}</dd>
+        </div>
       </dl>
 
       <h3>Lista zapisanych</h3>
-      {zapisy.length === 0 ? (
+      {glowna.length === 0 ? (
         <p>Nikt się jeszcze nie zapisał.</p>
       ) : (
-        <table className="lista">
-          <thead>
-            <tr>
-              <th scope="col">Nr</th>
-              <th scope="col">Imię</th>
-              <th scope="col">Data zapisu</th>
-            </tr>
-          </thead>
-          <tbody>
-            {zapisy.map((zapis, i) => (
-              <tr key={zapis.id}>
-                <td>{i + 1}</td>
-                <td>{zapis.imie}</td>
-                <td>{formatujDzien(zapis.utworzono)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <TabelaZapisow zapisy={glowna} opis="Lista zapisanych" />
+      )}
+
+      {rezerwowa.length > 0 && (
+        <>
+          <h3>Lista rezerwowa</h3>
+          <p>
+            Gdy ktoś z listy zapisanych się wypisze, jego miejsce zajmuje pierwsza
+            osoba z listy rezerwowej.
+          </p>
+          <TabelaZapisow zapisy={rezerwowa} opis="Lista rezerwowa" />
+        </>
       )}
     </section>
+  )
+}
+
+function TabelaZapisow({ zapisy, opis }: { zapisy: Zapis[]; opis: string }) {
+  return (
+    <table className="lista" aria-label={opis}>
+      <thead>
+        <tr>
+          <th scope="col">Nr</th>
+          <th scope="col">Imię</th>
+          <th scope="col">Data zapisu</th>
+        </tr>
+      </thead>
+      <tbody>
+        {zapisy.map((zapis, i) => (
+          <tr key={zapis.id}>
+            <td>{i + 1}</td>
+            <td>{zapis.imie}</td>
+            <td>{formatujDzien(zapis.utworzono)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

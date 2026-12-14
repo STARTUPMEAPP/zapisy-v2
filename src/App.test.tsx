@@ -33,6 +33,14 @@ const wydarzenie: Wydarzenie = {
 
 const ania = { id: 'u1', email: 'ania@example.com' }
 
+// Zapis na liście głównej (pozycjaRezerwowa 0 = ma miejsce).
+const zapisAni = {
+  id: 'z1',
+  imie: 'Ania',
+  utworzono: '2026-12-13T10:00:00',
+  pozycjaRezerwowa: 0,
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(pobierzNajblizszeWydarzenie).mockResolvedValue(wydarzenie)
@@ -89,11 +97,7 @@ describe('zalogowany uczestnik', () => {
       .mockResolvedValueOnce(5)
       .mockResolvedValueOnce(4)
       .mockResolvedValueOnce(5)
-    vi.mocked(zapiszSie).mockResolvedValue({
-      id: 'z1',
-      imie: 'Ania',
-      utworzono: '2026-12-13T10:00:00',
-    })
+    vi.mocked(zapiszSie).mockResolvedValue(zapisAni)
     vi.mocked(wypiszSie).mockResolvedValue()
     render(<App />)
 
@@ -109,11 +113,7 @@ describe('zalogowany uczestnik', () => {
   })
 
   test('zapisuje się i widzi potwierdzenie', async () => {
-    vi.mocked(zapiszSie).mockResolvedValue({
-      id: 'z1',
-      imie: 'Ania',
-      utworzono: '2026-12-13T10:00:00',
-    })
+    vi.mocked(zapiszSie).mockResolvedValue(zapisAni)
     render(<App />)
     fireEvent.change(await screen.findByLabelText('Imię'), {
       target: { value: ' Ania ' },
@@ -130,11 +130,7 @@ describe('zalogowany uczestnik', () => {
   })
 
   test('już zapisany widzi swój zapis i może się wypisać', async () => {
-    vi.mocked(pobierzMojZapis).mockResolvedValue({
-      id: 'z1',
-      imie: 'Ania',
-      utworzono: '2026-12-13T10:00:00',
-    })
+    vi.mocked(pobierzMojZapis).mockResolvedValue(zapisAni)
     vi.mocked(wypiszSie).mockResolvedValue()
     render(<App />)
     expect(await screen.findByText('Ania')).toBeInTheDocument()
@@ -148,29 +144,63 @@ describe('zalogowany uczestnik', () => {
     expect(screen.getByLabelText('Imię')).toBeInTheDocument()
   })
 
-  test('gdy brak miejsc, pokazuje „Brak miejsc” zamiast przycisku', async () => {
+  test('gdy brak miejsc, może zapisać się na listę rezerwową', async () => {
     vi.mocked(pobierzWolneMiejsca).mockResolvedValue(0)
     render(<App />)
-    expect(await screen.findByText('Brak miejsc')).toBeInTheDocument()
-    expect(screen.getByText('0 z 20')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Zapisz się' }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Imię')).toBeDisabled()
+      await screen.findByText(
+        'Wszystkie miejsca są zajęte. Możesz zapisać się na listę rezerwową.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('0 z 20')).toBeInTheDocument()
+    expect(screen.getByLabelText('Imię')).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: 'Zapisz się na listę rezerwową' }),
+    ).toBeEnabled()
   })
 
-  test('pokazuje błąd z bazy, np. gdy ktoś zajął ostatnie miejsce', async () => {
-    vi.mocked(zapiszSie).mockRejectedValue(new Error('Brak wolnych miejsc.'))
+  test('po zapisie przy komplecie trafia na listę rezerwową i widzi swoją pozycję', async () => {
+    vi.mocked(pobierzWolneMiejsca).mockResolvedValue(0)
+    vi.mocked(zapiszSie).mockResolvedValue({
+      ...zapisAni,
+      pozycjaRezerwowa: 3,
+    })
     render(<App />)
     fireEvent.change(await screen.findByLabelText('Imię'), {
       target: { value: 'Ania' },
     })
-    vi.mocked(pobierzWolneMiejsca).mockResolvedValue(0)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Zapisz się na listę rezerwową' }),
+    )
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Dziękujemy, Ania! Wszystkie miejsca są zajęte, więc jesteś na liście rezerwowej (pozycja 3).',
+    )
+    expect(screen.getByText(/Jesteś na liście rezerwowej jako/)).toHaveTextContent(
+      'Jesteś na liście rezerwowej jako Ania (pozycja 3, zapis z 13 grudnia 2026).',
+    )
+    expect(screen.getByRole('button', { name: 'Wypisz się' })).toBeInTheDocument()
+  })
+
+  test('osoba z listy rezerwowej po wejściu na stronę widzi swoją pozycję', async () => {
+    vi.mocked(pobierzMojZapis).mockResolvedValue({ ...zapisAni, pozycjaRezerwowa: 1 })
+    render(<App />)
+    expect(
+      await screen.findByText(/Jesteś na liście rezerwowej jako/),
+    ).toHaveTextContent('(pozycja 1, zapis z 13 grudnia 2026)')
+  })
+
+  test('pokazuje błąd z bazy', async () => {
+    vi.mocked(zapiszSie).mockRejectedValue(
+      new Error('Coś poszło nie tak. Spróbuj ponownie.'),
+    )
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('Imię'), {
+      target: { value: 'Ania' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Zapisz się' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Brak wolnych miejsc.',
+      'Coś poszło nie tak. Spróbuj ponownie.',
     )
-    expect(await screen.findByText('Brak miejsc')).toBeInTheDocument()
   })
 })
 

@@ -10,12 +10,6 @@ describe('komunikaty błędów bazy po polsku', () => {
     )
   })
 
-  test('brak wolnych miejsc (limit pilnowany przez bazę)', () => {
-    expect(
-      komunikatBleduBazy({ code: 'P0001', message: 'Brak wolnych miejsc.' }),
-    ).toBe('Brak wolnych miejsc.')
-  })
-
   test('brak uprawnień (zasady RLS)', () => {
     expect(komunikatBleduBazy({ code: '42501', message: 'permission denied' })).toBe(
       'Nie masz uprawnień do tej operacji.',

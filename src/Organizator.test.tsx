@@ -95,8 +95,45 @@ test('przy komplecie pokazuje 0 wolnych miejsc', async () => {
   ])
   render(<Organizator />)
   expect(await screen.findByText('1 z 1')).toBeInTheDocument()
-  expect(screen.getByText('0')).toBeInTheDocument()
+  expect(wartosc('Wolne miejsca')).toHaveTextContent('0')
+  expect(screen.queryByRole('heading', { name: 'Lista rezerwowa' })).not.toBeInTheDocument()
 })
+
+test('osoby ponad limit widzi na osobnej liście rezerwowej', async () => {
+  vi.mocked(useUzytkownik).mockReturnValue(organizator)
+  vi.mocked(pobierzMojeWydarzeniaZZapisami).mockResolvedValue([
+    wydarzenie({
+      limitMiejsc: 2,
+      zapisy: [
+        { id: 'z1', imie: 'Ania', utworzono: '2026-12-10T09:00:00' },
+        { id: 'z2', imie: 'Jan', utworzono: '2026-12-11T09:00:00' },
+        { id: 'z3', imie: 'Ola', utworzono: '2026-12-12T09:00:00' },
+        { id: 'z4', imie: 'Piotr', utworzono: '2026-12-13T09:00:00' },
+      ],
+    }),
+  ])
+  render(<Organizator />)
+
+  expect(await screen.findByText('2 z 2')).toBeInTheDocument()
+  expect(wartosc('Wolne miejsca')).toHaveTextContent('0')
+  expect(wartosc('Na liście rezerwowej')).toHaveTextContent('2')
+
+  const glowna = screen.getByRole('table', { name: 'Lista zapisanych' })
+  expect(within(glowna).getByText('Ania')).toBeInTheDocument()
+  expect(within(glowna).getByText('Jan')).toBeInTheDocument()
+  expect(within(glowna).queryByText('Ola')).not.toBeInTheDocument()
+
+  const rezerwowa = screen.getByRole('table', { name: 'Lista rezerwowa' })
+  const wiersze = within(rezerwowa).getAllByRole('row').slice(1)
+  expect(wiersze).toHaveLength(2)
+  expect(within(wiersze[0]).getByText('Ola')).toBeInTheDocument()
+  expect(within(wiersze[1]).getByText('Piotr')).toBeInTheDocument()
+})
+
+// Wartość w zestawieniu przy danym opisie, np. „Wolne miejsca”.
+function wartosc(opis: string) {
+  return screen.getByText(opis).nextElementSibling
+}
 
 test('gdy baza nie odpowiada, pokazuje komunikat', async () => {
   vi.mocked(useUzytkownik).mockReturnValue(organizator)

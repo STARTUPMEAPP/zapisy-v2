@@ -20,6 +20,9 @@ export type Zapis = {
   utworzono: string
 }
 
+// Własny zapis uczestnika: 0 = lista główna, n = n-te miejsce na liście rezerwowej.
+export type MojZapis = Zapis & { pozycjaRezerwowa: number }
+
 export type WydarzenieZZapisami = Wydarzenie & { zapisy: Zapis[] }
 
 // Bez organizer_id – osoba niezalogowana nie ma do niego dostępu.
@@ -56,9 +59,6 @@ export function komunikatBleduBazy(
   blad: Pick<PostgrestError, 'code' | 'message'>,
 ): string {
   if (blad.code === '23505') return 'Jesteś już zapisany/a na to wydarzenie.'
-  if (blad.code === 'P0001' && blad.message.includes('Brak wolnych miejsc')) {
-    return 'Brak wolnych miejsc.'
-  }
   if (blad.code === '42501') return 'Nie masz uprawnień do tej operacji.'
   return 'Coś poszło nie tak. Spróbuj ponownie.'
 }
@@ -90,12 +90,22 @@ export async function pobierzWolneMiejsca(wydarzenieId: string): Promise<number>
   return typeof data === 'number' ? data : 0
 }
 
+// Czy jestem na liście głównej (0), czy na rezerwowej (1, 2, …).
+// Liczy baza – uczestnik nie widzi cudzych zapisów.
+async function pobierzMojaPozycjeRezerwowa(wydarzenieId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('moja_pozycja_rezerwowa', {
+    p_event_id: wydarzenieId,
+  })
+  if (error) rzucBlad(error)
+  return typeof data === 'number' ? data : 0
+}
+
 // Zapis zalogowanej osoby na dane wydarzenie (albo null).
 // Filtrujemy po user_id, bo organizator widzi też cudze zapisy.
 export async function pobierzMojZapis(
   wydarzenieId: string,
   uzytkownikId: string,
-): Promise<Zapis | null> {
+): Promise<MojZapis | null> {
   const { data, error } = await supabase
     .from('registrations')
     .select(KOLUMNY_ZAPISU)
@@ -103,18 +113,26 @@ export async function pobierzMojZapis(
     .eq('user_id', uzytkownikId)
     .maybeSingle<WierszZapisu>()
   if (error) rzucBlad(error)
-  return data ? naZapis(data) : null
+  if (!data) return null
+  return {
+    ...naZapis(data),
+    pozycjaRezerwowa: await pobierzMojaPozycjeRezerwowa(wydarzenieId),
+  }
 }
 
 // user_id i datę zapisu ustawia baza – wysyłamy tylko wydarzenie i imię.
-export async function zapiszSie(wydarzenieId: string, imie: string): Promise<Zapis> {
+// Gdy miejsca są zajęte, baza i tak przyjmuje zapis – na listę rezerwową.
+export async function zapiszSie(wydarzenieId: string, imie: string): Promise<MojZapis> {
   const { data, error } = await supabase
     .from('registrations')
     .insert({ event_id: wydarzenieId, imie: imie.trim() })
     .select(KOLUMNY_ZAPISU)
     .single<WierszZapisu>()
   if (error) rzucBlad(error)
-  return naZapis(data)
+  return {
+    ...naZapis(data),
+    pozycjaRezerwowa: await pobierzMojaPozycjeRezerwowa(wydarzenieId),
+  }
 }
 
 export async function wypiszSie(zapisId: string): Promise<void> {
@@ -131,7 +149,9 @@ export async function pobierzMojeWydarzeniaZZapisami(
     .select(`${KOLUMNY_WYDARZENIA}, registrations(${KOLUMNY_ZAPISU})`)
     .eq('organizer_id', organizatorId)
     .order('data')
+    // Ta sama kolejność co w bazie (moja_pozycja_rezerwowa): data, potem id.
     .order('created_at', { referencedTable: 'registrations' })
+    .order('id', { referencedTable: 'registrations' })
     .returns<(WierszWydarzenia & { registrations: WierszZapisu[] })[]>()
   if (error) rzucBlad(error)
   return (data ?? []).map((w) => ({

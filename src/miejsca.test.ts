@@ -1,5 +1,28 @@
 import { describe, expect, test } from 'vitest'
-import { policzWolneMiejsca } from './miejsca'
+import { podzielNaListy, policzWolneMiejsca } from './miejsca'
+
+describe('podzielNaListy', () => {
+  test('dopóki są miejsca, wszyscy są na liście głównej', () => {
+    expect(podzielNaListy(['Ania', 'Jan'], 3)).toEqual({
+      glowna: ['Ania', 'Jan'],
+      rezerwowa: [],
+    })
+  })
+
+  test('przy komplecie nikt nie czeka na liście rezerwowej', () => {
+    expect(podzielNaListy(['Ania', 'Jan'], 2)).toEqual({
+      glowna: ['Ania', 'Jan'],
+      rezerwowa: [],
+    })
+  })
+
+  test('osoby ponad limit trafiają na listę rezerwową w kolejności zapisu', () => {
+    expect(podzielNaListy(['Ania', 'Jan', 'Ola', 'Piotr'], 2)).toEqual({
+      glowna: ['Ania', 'Jan'],
+      rezerwowa: ['Ola', 'Piotr'],
+    })
+  })
+})
 
 describe('policzWolneMiejsca', () => {
   test('po zwykłym zapisie zostaje o jedno miejsce mniej', () => {

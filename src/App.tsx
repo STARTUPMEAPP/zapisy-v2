@@ -6,8 +6,8 @@ import {
   pobierzWolneMiejsca,
   wypiszSie,
   zapiszSie,
+  type MojZapis,
   type Wydarzenie,
-  type Zapis,
 } from './dane'
 import { formatujDateIGodzine, formatujDzien } from './format'
 import { Logowanie, PasekKonta } from './Logowanie'
@@ -130,7 +130,7 @@ function Zapisywanie({
 }) {
   const brakMiejsc = wolneMiejsca === 0
   // undefined = sprawdzamy, null = nie zapisany
-  const [mojZapis, setMojZapis] = useState<Zapis | null | undefined>()
+  const [mojZapis, setMojZapis] = useState<MojZapis | null | undefined>()
   const [imie, setImie] = useState('')
   const [bladImienia, setBladImienia] = useState<string | undefined>()
   const [blad, setBlad] = useState('')
@@ -160,7 +160,11 @@ function Zapisywanie({
       const zapis = await zapiszSie(wydarzenie.id, imie)
       setMojZapis(zapis)
       setImie('')
-      setKomunikat(`Dziękujemy, ${zapis.imie}! Twoje miejsce jest zarezerwowane.`)
+      setKomunikat(
+        zapis.pozycjaRezerwowa > 0
+          ? `Dziękujemy, ${zapis.imie}! Wszystkie miejsca są zajęte, więc jesteś na liście rezerwowej (pozycja ${zapis.pozycjaRezerwowa}). Jeśli ktoś się wypisze, wejdziesz na jego miejsce.`
+          : `Dziękujemy, ${zapis.imie}! Twoje miejsce jest zarezerwowane.`,
+      )
     } catch (e) {
       setBlad(komunikatZBledu(e))
     } finally {
@@ -204,10 +208,18 @@ function Zapisywanie({
 
       {mojZapis && (
         <>
-          <p>
-            Jesteś zapisany/a jako <strong>{mojZapis.imie}</strong> (zapis z{' '}
-            {formatujDzien(mojZapis.utworzono)}).
-          </p>
+          {mojZapis.pozycjaRezerwowa > 0 ? (
+            <p>
+              Jesteś na liście rezerwowej jako <strong>{mojZapis.imie}</strong>{' '}
+              (pozycja {mojZapis.pozycjaRezerwowa}, zapis z{' '}
+              {formatujDzien(mojZapis.utworzono)}).
+            </p>
+          ) : (
+            <p>
+              Jesteś zapisany/a jako <strong>{mojZapis.imie}</strong> (zapis z{' '}
+              {formatujDzien(mojZapis.utworzono)}).
+            </p>
+          )}
           <button type="button" onClick={wypisz} disabled={wysylanie}>
             Wypisz się
           </button>
@@ -216,7 +228,12 @@ function Zapisywanie({
 
       {mojZapis === null && (
         <form className="formularz" onSubmit={zapisz} noValidate>
-          <fieldset disabled={brakMiejsc || wysylanie}>
+          {brakMiejsc && (
+            <p className="brak-miejsc">
+              Wszystkie miejsca są zajęte. Możesz zapisać się na listę rezerwową.
+            </p>
+          )}
+          <fieldset disabled={wysylanie}>
             <div className="pole">
               <label htmlFor="imie">Imię</label>
               <input
@@ -234,13 +251,9 @@ function Zapisywanie({
               )}
             </div>
           </fieldset>
-          {brakMiejsc ? (
-            <p className="brak-miejsc">Brak miejsc</p>
-          ) : (
-            <button type="submit" disabled={wysylanie}>
-              Zapisz się
-            </button>
-          )}
+          <button type="submit" disabled={wysylanie}>
+            {brakMiejsc ? 'Zapisz się na listę rezerwową' : 'Zapisz się'}
+          </button>
         </form>
       )}
       {mojZapis === null && wolneMiejsca !== null && (
