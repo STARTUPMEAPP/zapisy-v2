@@ -4,9 +4,13 @@ import { defineConfig, devices } from '@playwright/test'
 
 // Dane konta testowego (E2E_EMAIL, E2E_HASLO) czytamy z .env.local –
 // ten plik nie trafia do repozytorium. Wbudowane w Node, bez pakietu dotenv.
-const plikEnv = path.join(import.meta.dirname, '.env.local')
-if (existsSync(plikEnv)) {
-  process.loadEnvFile(plikEnv)
+// Najpierw .env.development.local (adres lokalnego Supabase, jak w npm run dev):
+// wczytana wcześniej wartość nie jest potem nadpisywana – tak samo jak w Vite.
+for (const plik of ['.env.development.local', '.env.local']) {
+  const sciezka = path.join(import.meta.dirname, plik)
+  if (existsSync(sciezka)) {
+    process.loadEnvFile(sciezka)
+  }
 }
 
 // Aplikację uruchamiasz sam w drugim oknie terminala (npm run dev),

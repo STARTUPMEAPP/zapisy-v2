@@ -4,6 +4,7 @@
 // Wymaga: uruchomionej aplikacji (npm run dev), lokalnego Supabase
 // i zmiennych E2E_EMAIL oraz E2E_HASLO w .env.local.
 import { test, expect, type Page } from '@playwright/test'
+import { usunZapisyKontaTestowego } from './sprzatanie'
 
 const IMIE = 'Tester E2E'
 
@@ -20,19 +21,6 @@ function sekcjaZapisu(page: Page) {
   return page.getByRole('region', { name: 'Twój zapis' })
 }
 
-// Jeśli konto zostało zapisane wcześniej (np. przy poprzednim uruchomieniu),
-// wypisujemy je, żeby test zawsze zaczynał od tego samego stanu.
-async function wypiszJesliZapisany(page: Page) {
-  const sekcja = sekcjaZapisu(page)
-  const wypisz = sekcja.getByRole('button', { name: 'Wypisz się' })
-  const formularz = sekcja.getByRole('button', { name: 'Zapisz się' })
-  await expect(wypisz.or(formularz)).toBeVisible()
-  if (await wypisz.isVisible()) {
-    await wypisz.click()
-    await expect(sekcja.getByRole('status')).toHaveText('Wypisano Cię z wydarzenia.')
-  }
-}
-
 test.beforeAll(async ({ request, baseURL }) => {
   try {
     await request.get(baseURL!)
@@ -43,11 +31,16 @@ test.beforeAll(async ({ request, baseURL }) => {
   }
 })
 
-test.afterEach(async ({ page }) => {
-  // Sprzątanie: nie zajmujemy miejsca w wydarzeniu po teście.
-  if (await sekcjaZapisu(page).isVisible()) {
-    await wypiszJesliZapisany(page)
-  }
+// Czysty stan na start (np. po teście, który padł w połowie)…
+test.beforeEach(async () => {
+  const { email, haslo } = daneKonta()
+  await usunZapisyKontaTestowego(email, haslo)
+})
+
+// …i sprzątanie na koniec, także gdy test się nie udał.
+test.afterEach(async () => {
+  const { email, haslo } = daneKonta()
+  await usunZapisyKontaTestowego(email, haslo)
 })
 
 test('uczestnik zapisuje się, a zapis zostaje po odświeżeniu strony', async ({ page }) => {
@@ -59,7 +52,6 @@ test('uczestnik zapisuje się, a zapis zostaje po odświeżeniu strony', async (
     await page.getByLabel('Hasło').fill(haslo)
     await page.getByRole('button', { name: 'Zaloguj się' }).click()
     await expect(page.getByRole('heading', { name: 'Twój zapis' })).toBeVisible()
-    await wypiszJesliZapisany(page)
   })
 
   await test.step('2. Zapis na wydarzenie testowe', async () => {
