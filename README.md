@@ -32,6 +32,18 @@ Potrzebny jest [Node.js](https://nodejs.org/) (wersja LTS).
 
 Aby zatrzymać aplikację, wciśnij w terminalu `Ctrl+C`.
 
+## Struktura projektu
+
+`src/` zawiera kod i testy.
+
+- `main.tsx` uruchamia aplikację i wyświetla widok wybrany na podstawie adresu strony przez funkcję z `widok.ts`.
+- `App.tsx` wyświetla szczegóły wydarzenia i formularz zapisu.
+- `Organizator.tsx` wyświetla panel organizatora z listą uczestników i liczbą wolnych miejsc.
+- `wydarzenie.ts` zawiera dane wydarzenia i limit miejsc.
+- `zapisy.ts` sprawdza dane z formularza oraz zapisuje i odczytuje listę uczestników w `localStorage`.
+- `App.css` określa wygląd aplikacji.
+- Pliki `*.test.ts` i `*.test.tsx` zawierają testy, a `test/setup.ts` przygotowuje środowisko do ich uruchomienia.
+
 ## Jak uruchomić testy
 
 ```
