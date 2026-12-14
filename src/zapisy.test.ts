@@ -15,6 +15,7 @@ describe('walidacja adresu e-mail', () => {
 
   test.each([
     'ania',
+    'aniaexample.com',
     'ania@',
     '@example.com',
     'ania@example',
