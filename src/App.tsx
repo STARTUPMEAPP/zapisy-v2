@@ -29,7 +29,7 @@ export default function App({
   const [bledy, setBledy] = useState<BledyFormularza>({})
   const [komunikat, setKomunikat] = useState('')
 
-  const wolneMiejsca = Math.max(wydarzenie.liczbaMiejsc - zapisy.length, 0)
+  const wolneMiejsca = wydarzenie.liczbaMiejsc - zapisy.length
   const brakMiejsc = wolneMiejsca === 0
 
   function wyslij(e: FormEvent<HTMLFormElement>) {
