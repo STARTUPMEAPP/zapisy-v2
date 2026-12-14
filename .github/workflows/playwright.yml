@@ -1,0 +1,25 @@
+# Testy jednostkowe (npm test) na GitHubie.
+# Testów end-to-end (Playwright) tu na razie nie uruchamiamy: na GitHubie
+# nie ma jeszcze bazy Supabase ani konta testowego.
+name: Testy
+on:
+  push:
+    branches: [ main, testy-ci ]
+  pull_request:
+    branches: [ main ]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: lts/*
+        cache: npm
+    - name: Instalacja zależności
+      run: npm ci
+    - name: Testy jednostkowe
+      run: npm test
