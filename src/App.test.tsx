@@ -18,7 +18,7 @@ function wypelnij(imie: string, email: string) {
 test('wyświetla dane wydarzenia z pliku z danymi', () => {
   render(<App />)
   expect(
-    screen.getByRole('heading', { name: 'Warsztaty z vibecodingu' }),
+    screen.getByRole('heading', { name: 'Zapisy: Warsztaty z vibecodingu' }),
   ).toBeInTheDocument()
   expect(screen.getByText('14 marca 2027, godz. 18:00')).toBeInTheDocument()
   expect(screen.getByText('Biblioteka Miejska')).toBeInTheDocument()
@@ -40,7 +40,7 @@ test('po zmianie danych strona pokazuje nowe wydarzenie', () => {
     />,
   )
   expect(
-    screen.getByRole('heading', { name: 'Spotkanie autorskie' }),
+    screen.getByRole('heading', { name: 'Zapisy: Spotkanie autorskie' }),
   ).toBeInTheDocument()
   expect(screen.getByText('5 stycznia 2027, godz. 17:30')).toBeInTheDocument()
   expect(screen.getByText('Dom Kultury')).toBeInTheDocument()

@@ -51,7 +51,7 @@ export default function App({
 
   return (
     <main>
-      <h1>{wydarzenie.nazwa}</h1>
+      <h1>Zapisy: {wydarzenie.nazwa}</h1>
       <dl className="szczegoly">
         <div>
           <dt>Kiedy</dt>
